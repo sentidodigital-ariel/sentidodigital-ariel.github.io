@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Medidor de nervios</title>
 <meta name="claude:search" content="Experimento tipo polígrafo que usa la cámara delantera o trasera para estimar pulso, parpadeos y movimiento de la mirada y la cabeza. Se toma una línea base, se marcan preguntas y se ven trazos en vivo como un papel de polígrafo. Aclara que mide señales de nervios y no detecta mentiras.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#c1121f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nervios">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -27,10 +33,13 @@ button:disabled{opacity:.45;cursor:default}
 header{padding-block:22px 10px}
 header h1{font-size:clamp(32px,6vw,48px)}
 header p{margin:6px 0 0;color:var(--mute);max-width:62ch}
+.inst{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px;font-size:15px;color:var(--mute)}
+.inst[hidden]{display:none}
 </style>
 <header class="wrap">
   <h1>Medidor de nervios</h1>
   <p>Experimento: mide señales de nervios (pulso, parpadeos, mirada y cabeza). No detecta mentiras.</p>
+  <div class="inst" id="inst" hidden><button class="main" id="instBtn">Instalar en el celular</button><span id="instTxt"></span></div>
 </header>
 
 <style>
@@ -448,6 +457,15 @@ function drawTraces(){
   if(S.lastT===null){c.fillStyle=mute;c.font='15px Manrope,sans-serif';c.fillText('Los trazos aparecen cuando se detecta una cara.',10,h/2)}
 }
 new ResizeObserver(drawTraces).observe(tr);
+
+// Instalación como app
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let deferred=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;if(!standalone){$('inst').hidden=false;$('instBtn').hidden=false;$('instTxt').textContent=''}});
+$('instBtn').onclick=async()=>{if(!deferred)return;deferred.prompt();await deferred.userChoice.catch(()=>{});deferred=null;$('inst').hidden=true};
+addEventListener('appinstalled',()=>{$('inst').hidden=true});
+if(!standalone&&/iphone|ipad|ipod/i.test(navigator.userAgent)){$('inst').hidden=false;$('instBtn').hidden=true;$('instTxt').textContent='Para instalarla: tocá Compartir y después «Agregar a inicio».'}
 }
 </script>
 </body>

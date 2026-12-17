@@ -1,0 +1,16 @@
+{
+  "name": "Medidor de nervios",
+  "short_name": "Nervios",
+  "description": "Experimento que mide pulso, parpadeos y movimiento con la cámara.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#c1121f",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
