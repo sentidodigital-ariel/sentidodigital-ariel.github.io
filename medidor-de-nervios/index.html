@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medidor de nervios</title>
+<meta name="claude:search" content="Experimento tipo polígrafo que usa la cámara delantera o trasera para estimar pulso, parpadeos y movimiento de la mirada y la cabeza. Se toma una línea base, se marcan preguntas y se ven trazos en vivo como un papel de polígrafo. Aclara que mide señales de nervios y no detecta mentiras.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e8ebf0);--mute:light-dark(#5b6270,#9aa3b2);--red:light-dark(#c1121f,#ff5a63);--blue:light-dark(#0b4f8a,#6fb3ff);--grid:light-dark(#f4dfe1,#2b1d22);--panel:light-dark(#f5f6f8,#171b22);--line:light-dark(#dde1e6,#2a2f38)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Literata,Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+button{font:600 16px Manrope,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding-block:22px 10px}
+header h1{font-size:clamp(32px,6vw,48px)}
+header p{margin:6px 0 0;color:var(--mute);max-width:62ch}
+</style>
+<header class="wrap">
+  <h1>Medidor de nervios</h1>
+  <p>Experimento: mide señales de nervios (pulso, parpadeos, mirada y cabeza). No detecta mentiras.</p>
+</header>
+
+<style>
+.lab{padding-top:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start;padding-bottom:16px}
+@media(max-width:820px){.lab{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;background:#0b0d11;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.mirror{transform:scaleX(-1)}
+.hint{position:relative;color:#c9cfd8;text-align:center;padding:20px;max-width:34ch;font-size:15px}
+.status{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(10,12,16,.78);color:#fff;border-radius:8px;padding:8px 10px;font-size:14px}
+.status:empty{display:none}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.files{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:14px;color:var(--mute);align-items:center}
+.files label{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:1px dashed var(--line);border-radius:10px;cursor:pointer;color:var(--ink);font-weight:600}
+.files input{position:absolute;width:1px;height:1px;opacity:0}
+.meter{margin-top:2px}
+.mlab{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.bar{height:18px;border-radius:9px;background:linear-gradient(90deg,var(--blue),#8a8f99 50%,var(--red));position:relative;margin:6px 0 4px}
+.needle{position:absolute;top:-6px;width:4px;height:30px;border-radius:2px;background:var(--ink);left:50%;transform:translateX(-2px);transition:left .4s}
+.big{font:600 clamp(40px,8vw,56px)/1 Literata,Georgia,serif}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.stat{background:var(--panel);border-radius:12px;padding:12px}
+.stat b{display:block;font:600 30px/1.1 Literata,Georgia,serif}
+.stat span{font-size:13px;color:var(--mute)}
+.stat small{display:block;font-size:13px;color:var(--mute)}
+.stat small.up{color:var(--red)}.stat small.dn{color:var(--blue)}
+</style>
+<section class="wrap lab">
+  <div>
+    <div class="stage" id="stage">
+      <div class="hint" id="hint">Elegí la cámara y tocá «Activar cámara». Buena luz de frente y la persona bien quieta.</div>
+      <video id="vid" playsinline muted></video>
+      <canvas id="ov"></canvas>
+      <div class="status" id="status"></div>
+    </div>
+    <div class="ctrls">
+      <div class="seg" role="group" aria-label="Cámara">
+        <button id="camF" aria-pressed="true">Delantera</button>
+        <button id="camB" aria-pressed="false">Trasera</button>
+      </div>
+      <button class="main" id="go">Activar cámara</button>
+      <button id="stop" disabled>Detener</button>
+    </div>
+    <div class="files">
+      <span>Si la cámara en vivo no anda:</span>
+      <label>Grabar video<input type="file" id="rec" accept="video/*" capture="user"></label>
+      <label>Subir video<input type="file" id="up" accept="video/*"></label>
+    </div>
+  </div>
+  <div>
+    <div class="meter">
+      <div class="mlab"><span>Índice de nervios</span><span id="baseTxt">sin línea base</span></div>
+      <div class="big" id="idxBig">—</div>
+      <div class="bar"><div class="needle" id="needle"></div></div>
+      <div class="mlab"><span>Más tranquilo</span><span>Igual que la base</span><span>Más nervioso</span></div>
+    </div>
+    <div class="ctrls">
+      <button id="baseBtn" disabled>Tomar línea base (20 s)</button>
+      <button class="main" id="markBtn" disabled>Marcar pregunta</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Pulso estimado</span><b id="sHr">—</b><small id="dHr">lpm</small></div>
+      <div class="stat"><span>Parpadeos</span><b id="sBr">—</b><small id="dBr">por minuto</small></div>
+      <div class="stat"><span>Movimiento de mirada</span><b id="sGa">—</b><small id="dGa">índice</small></div>
+      <div class="stat"><span>Movimiento de cabeza</span><b id="sHa">—</b><small id="dHa">índice</small></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.paper{padding-block:8px 18px}
+.paper h2{font-size:clamp(24px,4vw,32px);margin-bottom:8px}
+#tr{width:100%;height:320px;display:block;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+</style>
+<section class="wrap paper">
+  <h2>Trazos de los últimos 20 segundos</h2>
+  <canvas id="tr"></canvas>
+</section>
+
+<style>
+.log{padding-block:8px 18px}
+.log h2{font-size:clamp(24px,4vw,32px)}
+.loghead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.log ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.log li{background:var(--panel);border-radius:12px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+.log li b{font:600 24px/1 Literata,Georgia,serif;color:var(--red);grid-row:span 2}
+.log li span{font-size:14px;color:var(--mute)}
+.empty{color:var(--mute);font-size:15px}
+</style>
+<section class="wrap log">
+  <div class="loghead"><h2>Preguntas marcadas</h2><button id="copy">Copiar registro</button></div>
+  <ol id="list"></ol>
+  <p class="empty" id="empty">Tocá «Marcar pregunta» justo cuando hacés cada pregunta. A los 10 segundos se anota el pico de cada señal.</p>
+</section>
+
+<style>
+.how{padding-block:8px 40px;border-top:1px solid var(--line)}
+.how h2{font-size:clamp(24px,4vw,32px);margin:18px 0 10px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.steps div{border-left:4px solid var(--blue);padding:4px 0 4px 12px}
+.steps strong{display:block}
+.warn{margin-top:16px;padding:12px 14px;border-radius:12px;background:var(--panel);max-width:80ch}
+</style>
+<section class="wrap how">
+  <h2>Cómo hacer el experimento</h2>
+  <div class="steps">
+    <div><strong>1. Preparar</strong>Buena luz de frente, cara a 40–60 cm y la persona quieta. Con la trasera, apoyá el celular.</div>
+    <div><strong>2. Línea base</strong>20 segundos de charla tranquila o preguntas fáciles. Todo se compara contra eso.</div>
+    <div><strong>3. Preguntar</strong>Marcá cada pregunta al hacerla y mirá qué señales suben en los segundos siguientes.</div>
+  </div>
+  <p class="warn">Las señales suben por nervios, vergüenza, risa o por moverse, no por mentir. El pulso por cámara es aproximado. Todo se procesa en el dispositivo y no se guarda ni se envía video.</p>
+</section>
+
+<script src="face_mesh.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const video=$('vid'),ov=$('ov'),octx=ov.getContext('2d'),tr=$('tr'),tctx=tr.getContext('2d');
+const samp=document.createElement('canvas'),sctx=samp.getContext('2d',{willReadFrequently:true});
+let fm=null,fmReady=null,ready=false,mode=null,stream=null,busy=false,curT=0,lastSent=-1,facing='user',S,lastUi=0;
+
+function reset(){S={rgb:[],pulse:[],ear:[],blinks:[],mov:[],idx:[],hrHist:[],gs:null,gPrev:null,hPrev:null,openRef:null,closedAt:null,hr:null,alpha:1,lastHr:-9,start:null,lastT:null,base:null,baseStart:null,baseAcc:[],face:false,marks:[]};renderLog()}
+reset();
+const status=m=>{$('status').textContent=m};
+const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+
+function setFacing(f){facing=f;$('camF').setAttribute('aria-pressed',f==='user');$('camB').setAttribute('aria-pressed',f==='environment');$('rec').setAttribute('capture',f);if(mode==='live')startCam()}
+$('camF').onclick=()=>setFacing('user');
+$('camB').onclick=()=>setFacing('environment');
+
+function loadModel(){
+  if(fmReady)return fmReady;
+  if(!window.FaceMesh){status('No se pudo cargar el detector de caras.');return Promise.reject()}
+  status('Cargando el detector de caras (unos 10 MB, la primera vez tarda)…');
+  fm=new FaceMesh({locateFile:f=>f});
+  fm.setOptions({maxNumFaces:1,refineLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5});
+  fm.onResults(onResults);
+  fmReady=fm.initialize().then(()=>{ready=true;status('')});
+  return fmReady;
+}
+
+function stopAll(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  video.pause();video.removeAttribute('src');video.srcObject=null;mode=null;
+  $('stop').disabled=true;$('baseBtn').disabled=true;$('markBtn').disabled=true;
+}
+
+async function startCam(){
+  stopAll();
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:640},height:{ideal:480}},audio:false})}
+  catch(e){$('hint').hidden=false;status('La cámara en vivo no está disponible en esta vista. Usá «Grabar video» (abre la cámara elegida) o «Subir video».');return}
+  mode='live';video.srcObject=stream;
+  const m=facing==='user';video.classList.toggle('mirror',m);ov.classList.toggle('mirror',m);
+  await video.play().catch(()=>{});begin();
+}
+
+function startFile(f){
+  if(!f)return;stopAll();mode='file';
+  video.classList.remove('mirror');ov.classList.remove('mirror');
+  video.src=URL.createObjectURL(f);video.defaultPlaybackRate=.5;video.playbackRate=.5;
+  video.onended=()=>status('Fin del video. Revisá los trazos y el registro.');
+  video.play().catch(()=>{});begin();
+}
+
+function begin(){
+  reset();lastSent=-1;$('hint').hidden=true;$('stop').disabled=false;
+  if(mode==='file')status('Analizando el video a media velocidad para tomar más cuadros…');
+  loadModel().then(()=>{if(mode==='file')status('')}).catch(()=>{});
+  requestAnimationFrame(tick);
+}
+
+$('go').onclick=startCam;
+$('stop').onclick=()=>{stopAll();status('Detenido.')};
+$('rec').onchange=e=>{startFile(e.target.files[0]);e.target.value=''};
+$('up').onchange=e=>{startFile(e.target.files[0]);e.target.value=''};
+
+function tick(){
+  if(!mode)return;
+  requestAnimationFrame(tick);
+  drawTraces();
+  if(!ready||busy||video.readyState<2||video.paused||video.ended)return;
+  const t=mode==='live'?performance.now()/1000:video.currentTime;
+  if(mode==='file'&&t===lastSent)return;
+  lastSent=t;busy=true;curT=t;
+  fm.send({image:video}).catch(()=>{}).finally(()=>{busy=false});
+}
+
+const D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function trim(a,t0){let i=0;while(i<a.length&&a[i].t<t0)i++;if(i)a.splice(0,i)}
+
+function onResults(res){
+  const W=video.videoWidth,H=video.videoHeight;if(!W)return;
+  if(ov.width!==W||ov.height!==H){ov.width=W;ov.height=H}
+  octx.clearRect(0,0,W,H);
+  const lm=res.multiFaceLandmarks&&res.multiFaceLandmarks[0];
+  const t=curT;
+  if(S.lastT!==null&&t<S.lastT-.5)reset();
+  if(!lm){S.face=false;status('No encuentro una cara. Acercate y buscá buena luz.');updateUi(t,true);return}
+  if(!S.face&&$('status').textContent.startsWith('No encuentro'))status('');
+  S.face=true;if(S.start===null)S.start=t;S.lastT=t;
+  const P=i=>({x:lm[i].x*W,y:lm[i].y*H});
+  const fw=D(P(234),P(454));
+
+  // Color de la piel para el pulso
+  const sc=Math.min(1,320/W),sw=Math.round(W*sc),sh=Math.round(H*sc);
+  if(samp.width!==sw||samp.height!==sh){samp.width=sw;samp.height=sh}
+  sctx.drawImage(res.image||video,0,0,sw,sh);
+  const top=P(10),mid=P(9),L=P(109),R=P(338),fx=Math.abs(R.x-L.x);
+  const rects=[{x:Math.min(L.x,R.x)+.2*fx,y:top.y+.25*(mid.y-top.y),w:.6*fx,h:.45*(mid.y-top.y)}];
+  const cs=.09*fw;for(const i of[50,280]){const c=P(i);rects.push({x:c.x-cs/2,y:c.y-cs/2,w:cs,h:cs})}
+  let r=0,g=0,b=0,n=0;
+  for(const q of rects){
+    const x=Math.max(0,Math.round(q.x*sc)),y=Math.max(0,Math.round(q.y*sc));
+    const w=Math.min(sw-x,Math.round(q.w*sc)),h=Math.min(sh-y,Math.round(q.h*sc));
+    if(w<2||h<2)continue;
+    const d=sctx.getImageData(x,y,w,h).data;
+    for(let k=0;k<d.length;k+=4){r+=d[k];g+=d[k+1];b+=d[k+2];n++}
+  }
+  if(n){
+    S.rgb.push({t,r:r/n,g:g/n,b:b/n});trim(S.rgb,t-15);
+    let mr=0,mg=0,mb=0,c=0;
+    for(let i=S.rgb.length-1;i>=0&&S.rgb[i].t>t-1.5;i--){mr+=S.rgb[i].r;mg+=S.rgb[i].g;mb+=S.rgb[i].b;c++}
+    mr/=c;mg/=c;mb/=c;
+    const rn=r/n/mr-1,gn=g/n/mg-1,bn=b/n/mb-1;
+    S.pulse.push({t,v:(gn-bn)+S.alpha*(gn+bn-2*rn)});
+    if(t-S.lastHr>=1){S.lastHr=t;estimateHR(t)}
+  }
+
+  // Parpadeos
+  const ear=ix=>{const p=ix.map(P);return(D(p[1],p[5])+D(p[2],p[4]))/(2*D(p[0],p[3])||1)};
+  const E=(ear([33,160,158,133,153,144])+ear([362,385,387,263,373,380]))/2;
+  if(S.openRef===null)S.openRef=E;else if(E>S.openRef*.8)S.openRef=S.openRef*.97+E*.03;
+  const closed=E<S.openRef*.62;
+  if(closed&&S.closedAt===null)S.closedAt=t;
+  if(!closed&&S.closedAt!==null){const dur=t-S.closedAt;if(dur>.03&&dur<.8)S.blinks.push(t);S.closedAt=null}
+  S.ear.push({t,v:E/S.openRef});
+
+  // Mirada
+  const i1=P(468),i2=P(473),cA={x:(P(33).x+P(133).x)/2,y:(P(33).y+P(133).y)/2};
+  const[ia,ib]=D(i1,cA)<D(i2,cA)?[i1,i2]:[i2,i1];
+  const rat=(ir,c1,c2,tp,bt)=>({x:(ir.x-c1.x)/((c2.x-c1.x)||1),y:(ir.y-tp.y)/((bt.y-tp.y)||1)});
+  const ga=rat(ia,P(33),P(133),P(159),P(145)),gb=rat(ib,P(362),P(263),P(386),P(374));
+  const gx=(ga.x+gb.x)/2,gy=(ga.y+gb.y)/2;
+  S.gs=S.gs?{x:S.gs.x*.6+gx*.4,y:S.gs.y*.6+gy*.4}:{x:gx,y:gy};
+  let gm=0;if(S.gPrev&&!closed){const dd=Math.hypot(S.gs.x-S.gPrev.x,(S.gs.y-S.gPrev.y)*.5);gm=dd>.006?dd:0}
+  S.gPrev={x:S.gs.x,y:S.gs.y};
+
+  // Cabeza
+  const no=P(1),hp={x:no.x/fw,y:no.y/fw};
+  let hm=0;if(S.hPrev){const dd=Math.hypot(hp.x-S.hPrev.x,hp.y-S.hPrev.y);hm=dd>.003?dd:0}
+  S.hPrev=hp;
+  S.mov.push({t,g:gm,h:hm});
+  let sg=0,sh2=0;for(let i=S.mov.length-1;i>=0&&S.mov[i].t>t-3;i--){sg+=S.mov[i].g;sh2+=S.mov[i].h}
+  S.mov[S.mov.length-1].ga=sg/3*100;S.mov[S.mov.length-1].ha=sh2/3*100;
+  for(const a of[S.pulse,S.ear,S.mov])trim(a,t-25);
+  trim(S.blinks,t-65);
+
+  // Dibujo sobre la cara
+  octx.lineWidth=Math.max(2,W/320);
+  octx.strokeStyle='#ff5a63';for(const q of rects)octx.strokeRect(q.x,q.y,q.w,q.h);
+  octx.fillStyle='#6fb3ff';
+  for(const i of[33,160,158,133,153,144,362,385,387,263,373,380]){const p=P(i);octx.fillRect(p.x-1.5,p.y-1.5,3,3)}
+  octx.strokeStyle='#6fb3ff';
+  for(const p of[ia,ib]){octx.beginPath();octx.arc(p.x,p.y,fw*.025,0,7);octx.stroke()}
+
+  updateUi(t,false);
+}
+
+function estimateHR(t){
+  const a=S.rgb.filter(s=>s.t>=t-12);if(a.length<60)return;
+  const span=a[a.length-1].t-a[0].t;if(span<8)return;
+  const fs=30,N=Math.floor(span*fs),R=new Float64Array(N),G=new Float64Array(N),B=new Float64Array(N);
+  let j=0;
+  for(let i=0;i<N;i++){
+    const tt=a[0].t+i/fs;while(j<a.length-2&&a[j+1].t<tt)j++;
+    const p=a[j],q=a[j+1],f=q.t>p.t?Math.min(1,Math.max(0,(tt-p.t)/(q.t-p.t))):0;
+    R[i]=p.r+(q.r-p.r)*f;G[i]=p.g+(q.g-p.g)*f;B[i]=p.b+(q.b-p.b)*f;
+  }
+  const mean=x=>x.reduce((s,v)=>s+v,0)/x.length;
+  const mR=mean(R),mG=mean(G),mB=mean(B);
+  const s1=new Float64Array(N),s2=new Float64Array(N);
+  for(let i=0;i<N;i++){const rn=R[i]/mR,gn=G[i]/mG,bn=B[i]/mB;s1[i]=gn-bn;s2[i]=gn+bn-2*rn}
+  const sd=x=>{const m=mean(x);return Math.sqrt(x.reduce((s,v)=>s+(v-m)**2,0)/x.length)};
+  const al=sd(s2)>0?sd(s1)/sd(s2):1;S.alpha=al;
+  const h=new Float64Array(N);for(let i=0;i<N;i++)h[i]=s1[i]+al*s2[i];
+  const pre=new Float64Array(N+1);for(let i=0;i<N;i++)pre[i+1]=pre[i]+h[i];
+  const half=22,x=new Float64Array(N);
+  for(let i=0;i<N;i++){const lo=Math.max(0,i-half),hi=Math.min(N,i+half+1);x[i]=(h[i]-(pre[hi]-pre[lo])/(hi-lo))*(.5-.5*Math.cos(2*Math.PI*i/(N-1)))}
+  const pw=[];let tot=0;
+  for(let f=.7;f<=3.0001;f+=.01){let re=0,im=0;const w=2*Math.PI*f/fs;for(let i=0;i<N;i++){re+=x[i]*Math.cos(w*i);im-=x[i]*Math.sin(w*i)}const p=re*re+im*im;pw.push(p);tot+=p}
+  let k=0;for(let i=1;i<pw.length;i++)if(pw[i]>pw[k])k=i;
+  let pk=0;for(let i=Math.max(0,k-3);i<=Math.min(pw.length-1,k+3);i++)pk+=pw[i];
+  const q=tot?pk/tot:0,bpm=(.7+k*.01)*60;
+  if(q<.06)return;
+  S.hr=S.hr===null?bpm:Math.abs(bpm-S.hr)>25?S.hr*.85+bpm*.15:S.hr*.6+bpm*.4;
+  S.hrHist.push({t,v:S.hr});trim(S.hrHist,t-70);
+}
+
+function current(t){
+  const el=t-S.start,win=Math.min(30,el);
+  const br=win>=8?S.blinks.filter(b=>b>t-win).length*60/win:null;
+  const m=S.mov[S.mov.length-1]||{};
+  return{hr:S.hr,br,ga:m.ga??null,ha:m.ha??null};
+}
+
+function zScore(c,b){
+  const parts=[];
+  const add=(cur,base,scale,w)=>{if(cur==null||base==null)return;parts.push([Math.max(-2,Math.min(2,(cur-base)/scale)),w])};
+  add(c.hr,b.hr,10,.35);
+  add(c.br,b.br,Math.max(5,(b.br||0)*.5),.25);
+  add(c.ga,b.ga,Math.max(.5,(b.ga||0)*.6),.2);
+  add(c.ha,b.ha,Math.max(.3,(b.ha||0)*.6),.2);
+  if(!parts.length)return null;
+  const sw=parts.reduce((s,p)=>s+p[1],0);
+  return Math.max(0,Math.min(100,50+25*parts.reduce((s,p)=>s+p[0]*p[1],0)/sw));
+}
+
+function avg(a,k){const v=a.map(o=>o[k]).filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null}
+
+function updateUi(t,noFace){
+  if(!noFace&&S.start!==null){
+    const c=current(t);
+    if(S.baseStart!==null){
+      S.baseAcc.push(c);
+      const left=20-(t-S.baseStart);
+      $('baseBtn').textContent=left>0?`Midiendo base… ${Math.ceil(left)} s`:'Tomar línea base (20 s)';
+      if(left<=0){S.base={hr:avg(S.baseAcc,'hr'),br:avg(S.baseAcc,'br'),ga:avg(S.baseAcc,'ga'),ha:avg(S.baseAcc,'ha')};S.baseStart=null;$('baseBtn').disabled=false;$('baseTxt').textContent='línea base tomada';$('markBtn').disabled=false}
+    }
+    if(S.base){const z=zScore(c,S.base);if(z!=null)S.idx.push({t,v:z});trim(S.idx,t-70)}
+    for(const m of S.marks)if(!m.peak&&t-m.t>=10){
+      const inW=(a)=>a.filter(o=>o.t>=m.t&&o.t<=m.t+10);
+      const mx=(a,k)=>{const v=a.map(o=>o[k]).filter(x=>x!=null);return v.length?Math.max(...v):null};
+      m.peak={idx:mx(inW(S.idx),'v'),hr:mx(inW(S.hrHist),'v'),ga:mx(inW(S.mov),'ga'),bl:S.blinks.filter(b=>b>=m.t&&b<=m.t+10).length};
+      renderLog();
+    }
+  }
+  const now=performance.now();if(now-lastUi<250)return;lastUi=now;
+  if(S.start===null)return;
+  const c=current(t);
+  $('baseBtn').disabled=S.baseStart!==null||!ready;
+  if(S.base)$('markBtn').disabled=false;
+  const f=(v,d=0)=>v==null?'—':v.toFixed(d);
+  $('sHr').textContent=f(c.hr);$('sBr').textContent=f(c.br);$('sGa').textContent=f(c.ga,1);$('sHa').textContent=f(c.ha,1);
+  const delta=(id,cur,base,unit,d=0)=>{const el=$(id);if(!S.base||cur==null||base==null){el.textContent=unit;el.className='';return}const x=cur-base;el.textContent=`${x>=0?'+':''}${x.toFixed(d)} vs. base · ${unit}`;el.className=Math.abs(x)<1e-9?'':x>0?'up':'dn'};
+  delta('dHr',c.hr,S.base?.hr,'lpm');delta('dBr',c.br,S.base?.br,'por minuto');delta('dGa',c.ga,S.base?.ga,'índice',1);delta('dHa',c.ha,S.base?.ha,'índice',1);
+  const last=S.idx[S.idx.length-1];
+  if(S.base&&last){$('idxBig').textContent=Math.round(last.v);$('needle').style.left=last.v+'%'}
+  else{$('idxBig').textContent='—';$('needle').style.left='50%'}
+  if(!S.base&&S.baseStart===null)$('baseTxt').textContent='sin línea base';
+}
+
+$('baseBtn').onclick=()=>{if(S.lastT===null)return;S.baseStart=S.lastT;S.baseAcc=[];S.base=null;S.idx=[];$('baseBtn').disabled=true;$('baseTxt').textContent='midiendo…'};
+$('markBtn').onclick=()=>{if(S.lastT===null)return;const c=current(S.lastT);const last=S.idx[S.idx.length-1];S.marks.push({n:S.marks.length+1,t:S.lastT,at:S.lastT-S.start,c,idx:last?last.v:null,peak:null});renderLog()};
+
+const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const fx=(v,d=0)=>v==null?'—':v.toFixed(d);
+function lineFor(m){
+  let s=`#${m.n} a los ${mmss(m.at)} · al preguntar: índice ${fx(m.idx)}, pulso ${fx(m.c.hr)} lpm, parpadeos ${fx(m.c.br)}/min`;
+  s+=m.peak?` · en 10 s: índice máx. ${fx(m.peak.idx)}, pulso máx. ${fx(m.peak.hr)} lpm, ${m.peak.bl} parpadeos, mirada máx. ${fx(m.peak.ga,1)}`:' · midiendo los 10 s siguientes…';
+  return s;
+}
+function renderLog(){
+  const L=$('list');if(!L)return;
+  const ms=S?S.marks:[];
+  $('empty').hidden=ms.length>0;
+  L.innerHTML='';
+  for(const m of ms){
+    const li=document.createElement('li');
+    const b=document.createElement('b');b.textContent='#'+m.n;
+    const p1=document.createElement('div');p1.textContent=`A los ${mmss(m.at)} · índice al preguntar ${fx(m.idx)} · pulso ${fx(m.c.hr)} lpm`;
+    const p2=document.createElement('span');
+    p2.textContent=m.peak?`En los 10 s siguientes: índice máx. ${fx(m.peak.idx)}, pulso máx. ${fx(m.peak.hr)} lpm, ${m.peak.bl} parpadeos, mirada máx. ${fx(m.peak.ga,1)}`:'Midiendo los 10 s siguientes…';
+    li.append(b,p1,p2);L.append(li);
+  }
+}
+$('copy').onclick=()=>{
+  const txt=['Medidor de nervios — registro',...S.marks.map(lineFor)].join('\n');
+  navigator.clipboard?.writeText(txt).then(()=>{$('copy').textContent='Copiado';setTimeout(()=>$('copy').textContent='Copiar registro',1500)}).catch(()=>{$('copy').textContent='No se pudo copiar'});
+};
+
+function drawTraces(){
+  const dpr=window.devicePixelRatio||1,w=tr.clientWidth,h=tr.clientHeight;
+  if(tr.width!==Math.round(w*dpr)||tr.height!==Math.round(h*dpr)){tr.width=Math.round(w*dpr);tr.height=Math.round(h*dpr)}
+  const c=tctx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+  const end=S.lastT??0,span=20,x0=8,lw=w-16,X=t=>x0+(t-(end-span))/span*lw;
+  const grid=css('--grid'),ink=css('--ink'),mute=css('--mute'),red=css('--red'),blue=css('--blue');
+  for(let s=Math.ceil(end-span);s<=end;s++){c.strokeStyle=grid;c.lineWidth=s%5===0?2:1;c.beginPath();c.moveTo(X(s),0);c.lineTo(X(s),h);c.stroke()}
+  const lanes=[['Pulso',red],['Ojos (caídas = parpadeos)',blue],['Movimiento: mirada y cabeza',ink],['Índice de nervios',red]];
+  const lh=h/lanes.length;
+  lanes.forEach(([name],i)=>{c.strokeStyle=grid;c.lineWidth=1;c.beginPath();c.moveTo(0,i*lh);c.lineTo(w,i*lh);c.stroke();c.fillStyle=mute;c.font='600 13px Manrope,sans-serif';c.fillText(name,10,i*lh+17)});
+  const plot=(arr,key,lane,col,lo,hi,width=2)=>{
+    const pts=arr.filter(o=>o.t>=end-span&&o[key]!=null);if(pts.length<2)return;
+    const top=lane*lh+24,bot=(lane+1)*lh-6;
+    c.strokeStyle=col;c.lineWidth=width;c.beginPath();
+    pts.forEach((o,i)=>{const y=bot-(Math.max(lo,Math.min(hi,o[key]))-lo)/(hi-lo||1)*(bot-top);i?c.lineTo(X(o.t),y):c.moveTo(X(o.t),y)});c.stroke();
+  };
+  const pv=S.pulse.filter(o=>o.t>=end-span);
+  if(pv.length>2){
+    const sm=pv.map((o,i)=>({t:o.t,v:(pv[Math.max(0,i-1)].v+o.v+pv[Math.min(pv.length-1,i+1)].v)/3}));
+    const vs=sm.map(o=>Math.abs(o.v)).sort((a,b)=>a-b),m=vs[Math.floor(vs.length*.95)]||1e-3;
+    const mn=sm.reduce((s,o)=>s+o.v,0)/sm.length;
+    plot(sm.map(o=>({t:o.t,v:o.v-mn})),'v',0,red,-m,m,1.6);
+  }
+  plot(S.ear,'v',1,blue,.3,1.2);
+  c.fillStyle=blue;for(const b of S.blinks)if(b>=end-span){c.fillRect(X(b)-1,2*lh-12,3,8)}
+  plot(S.mov,'ga',2,ink,0,Math.max(3,(S.base?.ga||1)*3),1.6);
+  plot(S.mov,'ha',2,mute,0,Math.max(3,(S.base?.ha||1)*3),1.2);
+  plot(S.idx,'v',3,red,0,100);
+  if(S.base){const y=3*lh+24+(4*lh-6-(3*lh+24))/2;c.setLineDash([4,4]);c.strokeStyle=mute;c.beginPath();c.moveTo(0,y);c.lineTo(w,y);c.stroke();c.setLineDash([])}
+  for(const m of S.marks)if(m.t>=end-span){const x=X(m.t);c.strokeStyle=red;c.lineWidth=2;c.setLineDash([6,4]);c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();c.setLineDash([]);c.fillStyle=red;c.font='700 14px Manrope,sans-serif';c.fillText('#'+m.n,x+4,h-8)}
+  if(S.lastT===null){c.fillStyle=mute;c.font='15px Manrope,sans-serif';c.fillText('Los trazos aparecen cuando se detecta una cara.',10,h/2)}
+}
+new ResizeObserver(drawTraces).observe(tr);
+}
+</script>
+</body>
+</html>
